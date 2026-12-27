@@ -53,3 +53,11 @@
 
 1. 由「**GH 發布員**」執行單線建倉、推送 `main`、啟用 GitHub Pages、驗證線上與投遞 `directory-queue`。
 2. 未來摘除 `Beta` 轉正式版前：依最新年度檢核 `LAW_META` 費率、補齊 18 語介面文案並完成 `PERSONA-QA.md` 黑盒驗貨。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-27T20:13:25.618Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/dk-postnord-size（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/dk-postnord-size/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs dk-postnord-size --sync --queue` 投遞至 `webApps` 待合批收錄。
