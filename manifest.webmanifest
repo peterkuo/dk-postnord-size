@@ -1,6 +1,6 @@
 {
-  "name": "dk-postnord-size",
-  "short_name": "dk-postnord-size",
+  "name": "DK Parcel Rate (PostNord & DAO)",
+  "short_name": "DK Parcel Rate",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

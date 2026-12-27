@@ -1,6 +1,6 @@
-# dk-postnord-size
+# DK Parcel Rate (PostNord & DAO)
 
-A starter counter for iPhone, iPad, Android phones and tablets, and desktop browsers. Press + or − to count. Clear resets the value. The count is kept in memory.
+A fast, offline-capable Denmark domestic parcel weight, dimension, and rate matcher for iPhone, iPad, Android phones and tablets, and desktop browsers. Compare **PostNord**, **DAO**, and **GLS** across Pakkeshop/Locker and Home delivery tiers (0–1 kg, 2 kg, 5 kg, 10 kg, 15 kg, 20 kg), automatic dimension sorting (`length + girth`), PostNord's `+95 DKK` volume surcharge (`120–150 cm`), DAO Brev (`≤ 250 g`), and optional 25% Danish VAT (*moms*) breakdown. All inputs and preferences stay 100% local in your browser (`localStorage`).
 
 ## Page views
 
@@ -16,7 +16,7 @@ With the page focused, use Ctrl+S, ⌘S or **? → Download offline HTML**. Open
 
 For iPhone and iPad, use Safari’s Share menu and Add to Home Screen. For Android phones and tablets, open Chrome’s menu and choose Install or Add to Home screen. Launch once online to cache the app.
 
-Automatic uses the browser’s primary language or English if unsupported. Choose from 18 languages. Only the language preference is saved locally.
+Automatic uses the browser’s primary language (`da` Danish or `en` English) and falls back to English if unsupported (region-locked `(A)` Beta release). Only the language preference and parcel inputs are saved locally.
 
 ## Version history
 

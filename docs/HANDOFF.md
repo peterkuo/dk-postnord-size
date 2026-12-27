@@ -1,41 +1,55 @@
 # dk-postnord-size 接手紀錄
 
-## 施工前查核與適用條件
+## 基本資訊與狀態總覽
 
-- 記錄查核日期、規範摘要、上次差異、適用要求及驗收證據。確認主要裝置、必要硬體、公開範圍、行動輸入、高頻手持、實物參考、Siri、多份安裝及啟動設定。
-- 逐項區分不適用、核准特例、暫緩、未驗收。記錄要求編號、原因、核准依據、限制、替代驗收與重新檢討時機。
+- **顯示名稱**：DK Parcel Rate (PostNord & DAO)（中文：丹麥國內包裹重量運費）
+- **分類與地區**：**(A) 類硬法規／硬格式地區限定 App**，`data-region="DK"`（Denmark domestic parcels）
+- **目前版本**：`v001 · Beta`（`version.js`: `const RELEASE = 'v001';`）
+- **語系範圍**：Beta 期雙語 `['da', 'en']`（`da` 為主、`en` 為次與回退語系；`#language` 收進「？」彈窗頂端，R127）。正式版摘除 `Beta` 前須補齊全 18 語 UI。
+- **發布狀態**：**已完成硬防線、評審團 2.1（94/100）與本機 `git commit`，待 GH 發布員統一建倉、推送、啟用 Pages 與投遞 `directory-queue`**。
 
-## 預覽編號
+## 品質驗證與評審團 2.1 紀錄
 
-使用 node tools/prepare-preview.mjs 預先編號並重建離線檔，記錄正式版與本輪預覽號。反覆預覽、提交、重試及發布均沿用本輪號碼。
+- **預覽與版本**：`node tools/prepare-preview.mjs` → `Preview v001`（`offline.html` 同步且含完整 `LICENSE` 與精確白名單 `#moreApps` / `#feedback`）。
+- **自動化單測**：`node --test tools/verify.mjs` → **20/20 通過**（含 `LAW_META`、`Date.UTC()` 跨年度逾期檢查、整數 øre 25% moms 零尾差拆算、尺寸自動排序、PostNord `>120 cm` `+95 DKK` 邊界、DAO Home 5kg/55cm/120cm 上限、DAO Brev 2026 ≤250g 規則、18 語 `directory-names.json` 校驗與 `PRESETS` 鍵名防呆）。
+- **靜態規範掃描**：`node ../webapp-kit/tools/stability-lint.mjs . --strict` → **0 error(s), 0 warn(s)**。
+- **無頭煙霧測試**：`node ../webapp-kit/tools/stability-smoke.mjs .` → **8/8 關全綠**。
+- **雙端實機量測**：
+  - 桌機 `1280×800`：`scrollWidth = 1280`（零溢位）、`shRatio = 1.00`（一屏收盡）、`<header> = 44px`。
+  - 手機 `390×844`：`scrollWidth = 390`（零溢位）、`<header> = 44px`（單行 `≤ 56px`）、輸入分頁 `shRatio = 1.11`、結果分頁 `shRatio = 1.22`。
+- **獨立唯讀「評審團 2.1」最終評分**：**94 / 100（零 P0 / 零 P1）**
+  - 第 1 輪（84 分）揪出並立即修復：`PRESETS.long` 與 `data-preset="long"` 鍵名錯配（P0）、英文版預設重量逗號 `1,8`（P1）、手機頂列折行與結果分頁重複摘要條（P2）。
+  - 第 2 輪複驗獲 **94 / 100（零 P0 / P1）**，並順手完成剩餘 3 項 P2 微打磨（量尺動態小數精度、`#toast` 改置底免暫遮頁首、英文 `+95 DKK fee` 單位一致）。
 
-## 歷史版本
+## 公開清單 18 語系一句話自然簡介草稿（R040）
 
-- 「？」→「歷史版本」按需讀取 history/index.json。先列最近三個較舊版本，可展開全部。開啟另分頁並只傳語言，下載相同的固定 HTML。各版本儲存鍵分開，不替換目前頁面或安裝版本，不快取整套歷史檔。
-- 發布前確認前次遠端提交對應成功發布的版本。tools/publish.mjs 在確認預覽號後以 tools/history.mjs 擷取該提交的 offline.html、版號與原始授權。首版空清單，往後只補缺版。回補前逐版核對推送或部署紀錄、授權及儲存方式。重大風險版列入 tools/blocked-versions.json，移除索引項目和對應檔案並驗證。
+| 語系 | 一句話自然簡介（含適用地區 Denmark / 丹麥） |
+| --- | --- |
+| `en` | Compare Denmark domestic parcel rates, weight tiers (1–20 kg), and size limits for PostNord, DAO, and GLS. |
+| `zh-TW` | 即時比對丹麥國內 PostNord、DAO 與 GLS 包裹重量級距、長寬高＋圍長限制與超長附加費。 |
+| `zh-CN` | 即时比对丹麦国内 PostNord、DAO 与 GLS 包裹重量档位、长宽高＋围长限制与超长附加费。 |
+| `ja` | デンマーク国内のPostNord・DAO・GLSの小包料金と重量・サイズ上限を即座に比較。 |
+| `ko` | 덴마크 국내 PostNord·DAO·GLS 택배 무게 구간과 크기 제한을 즉시 비교합니다. |
+| `es` | Compara tarifas nacionales en Dinamarca, tramos de peso y límites de tamaño para PostNord, DAO y GLS. |
+| `pt` | Compare tarifas nacionais na Dinamarca, faixas de peso e limites de tamanho da PostNord, DAO e GLS. |
+| `fr` | Comparez les tarifs colis au Danemark, les tranches de poids et limites de taille PostNord, DAO et GLS. |
+| `de` | Vergleiche dänische Inlandspaket-Preise, Gewichtsstufen und Größengrenzen für PostNord, DAO und GLS. |
+| `it` | Confronta tariffe nazionali in Danimarca, fasce di peso e limiti di formato per PostNord, DAO e GLS. |
+| `ru` | Сравнение тарифов по Дании, весовых категорий и габаритов посылок PostNord, DAO и GLS. |
+| `tr` | Danimarka içi PostNord, DAO ve GLS kargo ücretlerini, ağırlık ve boyut sınırlarını karşılaştırın. |
+| `ar` | قارن أسعار الطرود المحلية في الدنمارك وفئات الوزن وحدود المقاس لدى PostNord و DAO و GLS. |
+| `hi` | डेनमार्क के घरेलू PostNord, DAO और GLS पार्सल शुल्क, वज़न और आकार सीमा की तुरंत तुलना करें। |
+| `bn` | ডেনমার্কের অভ্যন্তরীণ PostNord, DAO ও GLS পার্সেল রেট, ওজন এবং মাপের সীমা তুলনা করুন। |
+| `id` | Bandingkan tarif paket domestik Denmark, batas berat, dan ukuran PostNord, DAO, serta GLS. |
+| `vi` | So sánh giá gửi bưu kiện nội địa Đan Mạch theo cân nặng và kích thước của PostNord, DAO và GLS. |
+| `th` | เปรียบเทียบค่าส่งพัสดุในประเทศเดนมาร์ก ตามช่วงน้ำหนักและขนาดของ PostNord, DAO และ GLS |
 
-## 正式站瀏覽統計
+## 法規／費率盤點摘要
 
-- 使用 taione 的 GoatCounter，限定正式站 /dk-postnord-size/ 及其 index.html。線上頂層頁面可見時只計一次，僅傳固定路徑、固定標題及隨機防快取值。不載入第三方統計腳本。此設定取代先前統計相關紀錄，搜尋驗證維持原狀。
-- 執行 node --test tools/verify.mjs 檢查私人參數隔離及離線、預覽、其他路徑不計數。發布時另核對正式請求，後台收件須獨立確認。
+- `LAW_META`：`region: 'DK'`, `taxYear: '2025-2026'`, `effectiveFrom: '2025-01-01'`, `reviewDue: '2027-01-01'`。
+- 涵蓋規則：PostNord Postpakke Collect / Home（0–20 kg、最小 15×10×1.5 cm、>120 cm 加收 +95 DKK 體積費、上限 150 cm / L+omkreds 300 cm）、DAO daoSHOP（≤10 kg, 80 cm, 240 cm）與 daoHOME（≤5 kg, 55 cm, 120 cm）、DAO Brev（≤250 g 且 ≤33×23×1 cm）、GLS PakkeShop / Hjemmelevering（≤20 kg, 200 cm, 300 cm）。
 
-## 共用測試清單
+## 待辦與轉正式版條件
 
-依 webapp-kit 的 publishing.md 把 dk-postnord-size 登記到所有 App 共用的 webApps.html。測試及發布後刷新該列，確認 Local 和 GitHub Pages 連結及版本。此處記錄是否已同步，私人網路位址只留在本機。
-
-## GitHub 公開目錄與頂端驗收
-
-- 填妥並核對 tools/directory-names.json 的 18 語系當地名稱，繁簡中文均須含中文。記錄各語系顯示與搜尋驗收。發布後記錄自動登錄結果、正式連結、目錄版號與 README 來源連結。只登錄公開網站，清單本身不自列。
-- 記錄重要控制項相對安全區的額外間距、手機和平板直橫向瀏覽器與主畫面頂端清晰度。分開記錄模擬與實機結果。
-
-## 專案狀態
-
-- 依 design.md 記錄螢幕鍵盤遮擋與捲動的實機結果、模擬結果及待測項目。以電腦和實體鍵盤為主時，記錄另行確認的行動輸入範圍。
-
-- 擬真工具記錄參考來源、機型與使用場景，分開記錄實物行為、經確認的數位延伸、調整原因及待討論事項。
-
-- 初始狀態為本機計數器示範。接下來實作真正的產品、各語系、正式圖示、功能測試與公開說明。
-- 執行指令見 README.md。主畫面圖示由 tools/icons.mjs 首次產生，後續切勿覆蓋自訂圖示。offline.html 由建置工具產生，須與來源一起提交。
-- GitHub 擁有者、可見性、Pages 網址、英文 About、SEO、網站地圖、GoatCounter、Google 驗證均待該產品確認。不要沿用其他網站的帳號、憑證或驗證碼。
-- 記錄使用者決策、共用規則變更、已執行的自動測試、模擬、實機驗證與待辦。依已確認的裝置與功能範圍驗收 iOS、iPadOS、Android、桌面、主畫面啟動、單檔下載及斷網重開。
-- 分別記錄瀏覽器每次開啟自動查版、獨立安裝版問號手動更新、快取隔離、單檔不更新、離線、失敗回復和各語系說明的驗收結果。不可在使用中強制重載。
+1. 由「**GH 發布員**」執行單線建倉、推送 `main`、啟用 GitHub Pages、驗證線上與投遞 `directory-queue`。
+2. 未來摘除 `Beta` 轉正式版前：依最新年度檢核 `LAW_META` 費率、補齊 18 語介面文案並完成 `PERSONA-QA.md` 黑盒驗貨。

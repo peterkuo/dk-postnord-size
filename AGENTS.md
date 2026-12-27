@@ -22,4 +22,7 @@
 
 ## 本專案特有需求
 
-由接手 AI 依需求填入。
+- **地區與類別**：**(A) 類硬法規／硬格式地區限定 App**，`data-region="DK"`（丹麥國內包裹運費與尺寸，PostNord / DAO / GLS）。
+- **語系政策（R127 / R130）**：Beta 期依 `(A)` 類豁免採雙語 `[da, en]`（首選不支援回退 `en`），`#language` 收進「？」彈窗頂端；摘除 `Beta` 轉正式版前必補齊全 18 語 UI，並完成黑盒假人驗貨（`PERSONA-QA.md`）。`tools/directory-names.json` 已填齊全部 18 語在地名稱（註明適用丹麥／DK）。
+- **法規與精算（R130 / R132）**：`calc.js` 導出 `LAW_META`（`region: 'DK'`, `taxYear: '2025-2026'`, `reviewDue: '2027-01-01'`）；過 `reviewDue` 顯示低調黃條但維持開放試算；金額採整數 øre、尺寸採整數 mm、重量採整數 g、日期比較採 `Date.UTC()`。
+- **GH 單線發布（R181）**：本專案為第三期產線首發，本機已乾淨提交，由常駐「GH 發布員」單線排隊建倉、推送、啟用 Pages 與投遞 `directory-queue`。

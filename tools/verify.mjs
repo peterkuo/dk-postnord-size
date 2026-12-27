@@ -9,6 +9,7 @@ import { isAllowedPreviewFile } from './preview.mjs';
 import { validateDirectoryNames } from './directory-names.mjs';
 
 const { messages, detectLanguage } = createRequire(import.meta.url)('../locales.js');
+const calc = createRequire(import.meta.url)('../calc.js');
 const read = file => readFileSync(file,'utf8').replaceAll('\r\n','\n');
 
 test('manual update instructions require a visible update control', () => {
@@ -19,17 +20,102 @@ test('manual update instructions require a visible update control', () => {
   assert.doesNotMatch(read('offline.html'), /data-text="(?:updates|browserUpdates|downloadHelp)"/);
 });
 
-test('18 languages, complete labels and primary language fallback', () => {
-  assert.equal(Object.keys(messages).length,18);
+test('(A)-class DK-only da + en languages, complete labels and primary language fallback', () => {
+  assert.deepEqual(Object.keys(messages).sort(), ['da', 'en']);
   for (const [lang, t] of Object.entries(messages)) {
-    assert.equal(detectLanguage([lang]),lang);
-    for (const field of Object.keys(messages.en)) assert.ok(t[field]?.trim(),lang+' '+field);
-    for (const [,field] of read('index.html').matchAll(/data-text="([^"]+)"/g)) assert.ok(t[field],field);
+    assert.equal(detectLanguage([lang]), lang);
+    for (const field of Object.keys(messages.en)) assert.ok(t[field]?.trim(), lang + ' ' + field);
+    for (const [, field] of read('index.html').matchAll(/data-(?:text|html)="([^"]+)"/g)) {
+      assert.ok(t[field], lang + ' ' + field);
+    }
   }
-  assert.equal(detectLanguage(['pl-PL','pt-BR']),'en');
-  assert.equal(detectLanguage(['zh-Hant-CN']),'zh-TW');
-  assert.equal(detectLanguage(['zh-Hans-HK']),'zh-CN');
-  assert.equal(detectLanguage([], 'fr-CA'),'fr');
+  assert.equal(detectLanguage(['da-DK', 'en-US']), 'da');
+  assert.equal(detectLanguage(['en-GB', 'da']), 'en');
+  assert.equal(detectLanguage(['pl-PL', 'da']), 'en');
+  assert.equal(detectLanguage(['sv-SE', 'da']), 'en');
+  assert.equal(detectLanguage([], 'da-DK'), 'da');
+  assert.equal(detectLanguage([], 'fr-CA'), 'en');
+});
+
+test('LAW_META, Date.UTC expiry check, integer-øre rates, girth & surcharge rules', () => {
+  assert.equal(calc.LAW_META.region, 'DK');
+  assert.ok(calc.LAW_META.taxYear && calc.LAW_META.effectiveFrom && calc.LAW_META.reviewDue);
+  assert.ok(calc.LAW_META.authority && calc.LAW_META.officialUrl.startsWith('https://'));
+  assert.equal(calc.isTariffReviewOverdue(Date.UTC(2026, 11, 28)), false);
+  assert.equal(calc.isTariffReviewOverdue(Date.UTC(2027, 0, 2)), true);
+
+  // Comma decimal & dimension order independence (shoebox 1.8 kg, 14 x 35 x 24 cm -> Pakkeshop)
+  const shoebox = calc.evaluateShipment({
+    mode: 'shop', weightKg: '1,8', lengthCm: '14', widthCm: '35', heightCm: '24'
+  });
+  assert.equal(shoebox.input.weightG, 1800);
+  assert.deepEqual(shoebox.input.dimsMm, [350, 240, 140]);
+  assert.equal(shoebox.input.lengthPlusGirthMm, 350 + 2 * (240 + 140)); // 1110 mm = 111 cm
+  const pnShop = shoebox.results.find(r => r.carrierId === 'postnord');
+  const daoShop = shoebox.results.find(r => r.carrierId === 'dao');
+  const glsShop = shoebox.results.find(r => r.carrierId === 'gls');
+  assert.equal(pnShop.totalOre, 5600);
+  assert.equal(daoShop.totalOre, 5400);
+  assert.equal(glsShop.totalOre, 5300);
+  assert.equal(shoebox.best.carrierId, 'gls');
+
+  // Exact VAT split invariant (preVat + vat === total)
+  for (const r of shoebox.results) {
+    assert.equal(r.vat.preVatOre + r.vat.vatOre, r.totalOre);
+  }
+
+  // PostNord volume surcharge boundary: 120.0 cm -> 0 surcharge; 120.1 cm -> +9500 øre
+  const at120 = calc.evaluateShipment({ mode: 'shop', weightKg: '4', lengthCm: '120', widthCm: '15', heightCm: '12' });
+  assert.equal(at120.results.find(r => r.carrierId === 'postnord').surchargeOre, 0);
+  assert.equal(at120.results.find(r => r.carrierId === 'postnord').totalOre, 8200);
+
+  const at132 = calc.evaluateShipment({ mode: 'shop', weightKg: '4.2', lengthCm: '132', widthCm: '18', heightCm: '15' });
+  const pnLong = at132.results.find(r => r.carrierId === 'postnord');
+  const daoLong = at132.results.find(r => r.carrierId === 'dao');
+  const glsLong = at132.results.find(r => r.carrierId === 'gls');
+  assert.equal(pnLong.eligible, true);
+  assert.equal(pnLong.surchargeOre, 9500);
+  assert.equal(pnLong.totalOre, 8200 + 9500); // 17700 øre = 177.00 DKK
+  assert.equal(pnLong.vat.preVatOre + pnLong.vat.vatOre, 17700);
+  assert.equal(daoLong.eligible, false);
+  assert.ok(daoLong.reasons.includes('overMaxLength'));
+  assert.equal(glsLong.eligible, true);
+  assert.equal(glsLong.totalOre, 7900);
+
+  // DAO Home strict limits (max 5kg, max 55cm, max 120cm L+girth)
+  const homeLarge = calc.evaluateShipment({ mode: 'home', weightKg: '6', lengthCm: '50', widthCm: '30', heightCm: '25' });
+  const daoHome = homeLarge.results.find(r => r.carrierId === 'dao');
+  assert.equal(daoHome.eligible, false);
+  assert.ok(daoHome.reasons.includes('overMaxWeight'));
+  assert.ok(daoHome.reasons.includes('overMaxGirth'));
+  assert.equal(homeLarge.results.find(r => r.carrierId === 'gls').totalOre, 12400);
+  assert.equal(homeLarge.results.find(r => r.carrierId === 'postnord').totalOre, 12700);
+
+  // 20 kg tier check
+  const heavy = calc.evaluateShipment({ mode: 'shop', weightKg: '20', lengthCm: '50', widthCm: '40', heightCm: '30' });
+  assert.equal(heavy.results.find(r => r.carrierId === 'postnord').totalOre, 13000);
+  assert.equal(heavy.results.find(r => r.carrierId === 'gls').totalOre, 13500);
+  assert.equal(heavy.results.find(r => r.carrierId === 'dao').eligible, false);
+
+  // DAO Brev 2026 flat letter check (<= 250g & <= 33 x 23 x 1 cm)
+  const letter = calc.evaluateShipment({ mode: 'home', weightKg: '0.09', lengthCm: '24', widthCm: '17', heightCm: '0.8' });
+  assert.equal(letter.daoLetter.eligible, true);
+  assert.equal(letter.daoLetter.ore, 2300);
+  assert.equal(letter.results.find(r => r.carrierId === 'dao').eligible, false); // height < 1 cm min parcel
+
+  // Boundary / negative / NaN checks
+  assert.equal(calc.clampWeightG(-5), 0);
+  assert.equal(calc.clampWeightG('abc'), 0);
+  assert.equal(calc.clampDimMm(NaN), 0);
+  const empty = calc.evaluateShipment({ mode: 'shop', weightKg: '0', lengthCm: '0', widthCm: '0', heightCm: '0' });
+  assert.equal(empty.best, null);
+
+  // Every data-preset in index.html must resolve to a real entry in calc.PRESETS
+  const presets = [...read('index.html').matchAll(/data-preset="([^"]+)"/g)].map(m => m[1]);
+  assert.ok(presets.length >= 4);
+  for (const key of presets) {
+    assert.ok(Object.hasOwn(calc.PRESETS, key), `Missing calc.PRESETS.${key}`);
+  }
 });
 
 test('one portable file with same version and full license', () => {
@@ -107,9 +193,7 @@ test('Help distinguishes browser and installed updates from fixed offline files'
     assert.ok(t.updates.includes(t.checkUpdate) && t.downloadHelp.includes('HTML'));
     assert.ok(t.updates && t.browserUpdates && t.updates !== t.browserUpdates && t.fixedVersion.includes('HTML'));
   }
-  assert.equal(messages['zh-TW'].checkUpdate,'檢查更新並安裝');
   assert.match(page, /<dialog\b(?:(?!<\/dialog>)[\s\S])*id="update"/);
-  assert.match(messages['zh-TW'].fixedVersion, /即使連網也不會自動更新/);
 });
 
 test('a download keeps the blank HTML for the displayed release', async () => {
@@ -202,7 +286,7 @@ test('reserve extra space below the top inset', () => {
 
 test('localized public directory names', t => {
   const names = JSON.parse(read('tools/directory-names.json'));
-  assert.deepEqual(Object.keys(names).sort(), Object.keys(messages).sort());
+  assert.deepEqual(Object.keys(names).sort(), ['ar', 'bn', 'de', 'en', 'es', 'fr', 'hi', 'id', 'it', 'ja', 'ko', 'pt', 'ru', 'th', 'tr', 'vi', 'zh-CN', 'zh-TW']);
   if (Object.values(names).every(name => name === '')) {
     return t.skip('Starter only. Fill all 18 names in tools/directory-names.json before publishing.');
   }

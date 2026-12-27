@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="en">
+<html lang="da" data-region="DK">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="author" content="TaiOne">
   <meta name="theme-color" content="#f5f3ec">
-  <meta name="description" content="dk-postnord-size — a simple offline counter for phones, tablets and desktops.">
+  <meta name="description" content="Compare Denmark domestic parcel rates, weight tiers (1kg/5kg/10kg/20kg), and length + girth limits across PostNord, DAO, and GLS. 100% local and offline.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="dk-postnord-size">
-  <meta property="og:description" content="dk-postnord-size — a simple offline counter for phones, tablets and desktops.">
-  <title>dk-postnord-size</title>
+  <meta property="og:title" content="DK Parcel Rate (PostNord &amp; DAO)">
+  <meta property="og:description" content="Match Danish domestic parcel weight and size limits across PostNord, DAO, and GLS (Pakkeshop vs Home). 100% local and offline.">
+  <title>DK Parcel Rate (PostNord &amp; DAO)</title>
   <!-- web:head -->
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/app-192.png">
@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
   <script defer src="./locales.js"></script>
+  <script defer src="./calc.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
   <script defer src="./download.js"></script>
@@ -24,31 +25,223 @@
   <!-- /web:head -->
 </head>
 <body>
-  <main>
-    <header>
-      <strong dir="ltr">dk-postnord-size</strong>
-      <small id="version" dir="ltr"></small>
-      <button id="help" aria-label="Help" aria-haspopup="dialog">?</button>
+  <main class="shell">
+    <header class="app-header">
+      <div class="brand">
+        <h1 class="app-title" data-text="appTitle">DK Pakkepris</h1>
+        <span class="region-pill" dir="ltr" data-text="regionPill">DK</span>
+        <small class="meta-ver" dir="ltr"><span id="version"></span> · Beta by TaiOne</small>
+      </div>
+      <button id="help" type="button" aria-label="Hjælp og indstillinger" aria-haspopup="dialog">?</button>
     </header>
-    <output id="value" dir="ltr">0</output>
-    <section dir="ltr">
-      <button id="subtract" aria-label="−1">−</button>
-      <button id="add" aria-label="+1">+</button>
-    </section>
-    <button id="reset" data-text="clear">Clear</button>
+
+    <div id="expiryBanner" class="expiry-banner" role="status" hidden>
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 9v4m0 4h.01M10.3 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+      </svg>
+      <span id="expiryText" data-text="expiryWarning"></span>
+    </div>
+
+    <button id="mobileSummaryBtn" type="button" class="mobile-summary-bar" aria-controls="panelResults">
+      <span id="mobileSummaryText" class="tabular"></span>
+      <span class="mobile-summary-cta" data-text="mobileSeeRates">Se alle →</span>
+    </button>
+
+    <nav class="tabs" role="tablist" aria-label="Visninger">
+      <button id="tabInput" type="button" role="tab" aria-selected="true" aria-controls="panelInput" data-text="tabInput">Mål &amp; vægt</button>
+      <button id="tabResults" type="button" role="tab" aria-selected="false" aria-controls="panelResults" data-text="tabResults">Pris &amp; regler</button>
+    </nav>
+
+    <div id="printHeader" class="print-header">
+      <div>
+        <h2 data-text="printTitle">DK Indlandspakke · Pris- &amp; Måloversigt</h2>
+        <p data-text="printSub">Sammenligning af PostNord, DAO &amp; GLS (Danmark, takstbasis 2025–2026)</p>
+      </div>
+      <div id="printMeta" class="print-meta tabular" dir="ltr"></div>
+    </div>
+
+    <div class="workspace">
+      <section id="panelInput" class="panel left-col is-active" aria-labelledby="tabInput">
+        <div class="card input-card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title" data-text="inputTitle">Pakkespecifikation</h2>
+              <p class="region-note" data-text="regionTag">Kun indland i Danmark (DKK inkl. 25 % moms)</p>
+            </div>
+            <button id="resetBtn" type="button" class="btn-ghost-danger" data-text="resetBtn">Nulstil</button>
+          </div>
+
+          <div class="field-group">
+            <span class="field-label" id="modeLabel" data-text="modeLabel">Leveringstype</span>
+            <div class="mode-switch" role="group" aria-labelledby="modeLabel">
+              <button id="modeShop" type="button" class="seg-btn is-selected">
+                <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 9l1-5h16l1 5M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9M9 20v-6h6v6"/>
+                </svg>
+                <span data-text="modeShop">Pakkeshop / Pakkeboks</span>
+              </button>
+              <button id="modeHome" type="button" class="seg-btn">
+                <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9.5zM9 21v-7h6v7"/>
+                </svg>
+                <span data-text="modeHome">Hjemmelevering</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="field-group presets-wrap">
+            <span class="field-label" data-text="presetsLabel">Hurtige eksempler</span>
+            <div class="pill-row">
+              <button type="button" class="chip-btn" data-preset="letter" data-text="presetLetter">Brev · 0,2 kg</button>
+              <button type="button" class="chip-btn is-active" data-preset="shoebox" data-text="presetShoebox">Skotøjsæske · 1,8 kg</button>
+              <button type="button" class="chip-btn" data-preset="moving" data-text="presetMoving">Flyttekasse · 8,5 kg</button>
+              <button type="button" class="chip-btn" data-preset="long" data-text="presetLong">Lang pakke · 132 cm</button>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="weightKg" data-text="weightLabel">Vægt (kg)</label>
+            <div class="weight-row">
+              <div class="input-unit">
+                <input id="weightKg" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr" value="1.8">
+                <span class="unit-tag" dir="ltr">kg</span>
+              </div>
+              <div class="weight-pills" role="group" aria-label="Weight presets">
+                <button type="button" class="tier-btn" data-weight="0.5" dir="ltr"><span>0.5 kg</span></button>
+                <button type="button" class="tier-btn" data-weight="1" dir="ltr"><span>1 kg</span></button>
+                <button type="button" class="tier-btn" data-weight="2" dir="ltr"><span>2 kg</span></button>
+                <button type="button" class="tier-btn" data-weight="5" dir="ltr"><span>5 kg</span></button>
+                <button type="button" class="tier-btn" data-weight="10" dir="ltr"><span>10 kg</span></button>
+                <button type="button" class="tier-btn" data-weight="20" dir="ltr"><span>20 kg</span></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <span class="field-label" data-text="dimsLabel">Mål i cm (rækkefølge valgfri)</span>
+            <div class="dims-grid">
+              <label class="dim-field">
+                <span data-text="lengthLabel">Længde</span>
+                <div class="input-unit">
+                  <input id="lengthCm" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr" value="35">
+                  <span class="unit-tag" dir="ltr">cm</span>
+                </div>
+              </label>
+              <label class="dim-field">
+                <span data-text="widthLabel">Bredde</span>
+                <div class="input-unit">
+                  <input id="widthCm" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr" value="24">
+                  <span class="unit-tag" dir="ltr">cm</span>
+                </div>
+              </label>
+              <label class="dim-field">
+                <span data-text="heightLabel">Højde</span>
+                <div class="input-unit">
+                  <input id="heightCm" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr" value="14">
+                  <span class="unit-tag" dir="ltr">cm</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="geometry-bar">
+            <svg class="box-svg" viewBox="0 0 44 40" aria-hidden="true">
+              <polygon points="22,3 40,11 22,19 4,11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+              <polyline points="4,11 4,29 22,37 40,29 40,11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+              <line x1="22" y1="19" x2="22" y2="37" stroke="currentColor" stroke-width="1.6"/>
+              <line x1="13" y1="7" x2="31" y2="15" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2.5 2"/>
+            </svg>
+            <div class="geo-metrics tabular">
+              <div><span data-text="longestSideLabel">Længste side</span>: <strong id="geoLongest" dir="ltr">35,0 cm</strong></div>
+              <div><span data-text="girthSumLabel">Længde + omkreds</span>: <strong id="geoGirth" dir="ltr">111,0 cm</strong></div>
+              <div><span data-text="glsClassLabel">GLS-målklasse</span>: <strong id="geoGlsClass" dir="ltr">S</strong></div>
+            </div>
+          </div>
+
+          <details class="options-sec">
+            <summary data-text="optSummary">Visningsmuligheder</summary>
+            <div class="options-body">
+              <label class="check-row">
+                <input id="showVatSplit" type="checkbox">
+                <span data-text="optVatSplit">Vis fordeling ekskl. moms &amp; 25 % moms</span>
+              </label>
+              <label class="check-row">
+                <input id="includeDaoLetter" type="checkbox" checked>
+                <span data-text="optDaoLetter">Tjek også DAO Brev (flad ≤ 250 g)</span>
+              </label>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section id="panelResults" class="panel right-col" aria-labelledby="tabResults">
+        <div id="heroCard" class="card hero-card">
+          <div class="hero-top">
+            <div class="hero-meta">
+              <span id="heroBadge" class="hero-badge" data-text="heroBadgeBest">Billigste godkendte</span>
+              <h2 id="heroTitle" class="hero-title">GLS · GLS PakkeShop</h2>
+              <p id="heroDesc" class="hero-desc"></p>
+            </div>
+            <div id="heroPrice" class="hero-price tabular" dir="ltr">53,00 kr.</div>
+          </div>
+          <div class="hero-actions">
+            <button id="copySummaryBtn" type="button" class="btn-primary">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="9" y="9" width="11" height="11" rx="2"/>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+              </svg>
+              <span data-text="copySummary">Kopiér oversigt</span>
+            </button>
+            <button id="printBtn" type="button" class="btn-secondary">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                <rect x="6" y="14" width="12" height="7"/>
+              </svg>
+              <span data-text="printSheet">Udskriv A4</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="daoLetterCard" class="card letter-card" hidden>
+          <div class="letter-row">
+            <div>
+              <strong data-text="daoLetterTitle">Alternativ: Kan sendes som DAO Brev</strong>
+              <p id="daoLetterDesc" class="letter-desc"></p>
+            </div>
+            <span id="daoLetterPrice" class="letter-price tabular" dir="ltr">23,00 kr.</span>
+          </div>
+        </div>
+
+        <div class="cards-head">
+          <h3 class="section-subhead" data-text="cardsHeading">Sammenligning · PostNord, DAO &amp; GLS</h3>
+        </div>
+        <div id="carrierCards" class="carrier-cards"></div>
+
+        <p class="disclaimer" data-text="disclaimer"></p>
+      </section>
+    </div>
   </main>
+
   <dialog aria-labelledby="guide">
     <form method="dialog">
-      <h2 id="guide" data-text="help">Help</h2>
-      <button id="close" aria-label="Close">×</button>
+      <h2 id="guide" data-text="help">Hjælp &amp; indstillinger</h2>
+      <button id="close" aria-label="Luk">×</button>
     </form>
     <div class="lang-row">
-      <label for="language" data-text="language">Language</label>
-      <select id="language" aria-label="Language"></select>
+      <label for="language" data-text="language">Sprog</label>
+      <select id="language" aria-label="Sprog"></select>
     </div>
-    <button id="share" type="button" data-text="share">Share</button>
+    <button id="share" type="button" data-text="share">Del værktøj</button>
+
+    <div class="guide-box">
+      <h3 data-text="guideTitle">Regelguide (Danmark)</h3>
+      <p data-html="guideRule1"></p>
+      <p data-html="guideRule2"></p>
+      <p data-html="guideRule3"></p>
+    </div>
+
     <!-- web:install -->
-    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <button id="update" type="button" data-text="checkUpdate" hidden>Tjek for opdateringer og installer</button>
     <p data-text="browserUpdates"></p>
     <span id="updateStatus" role="status"></span>
     <a id="offline" href="./offline.html" download="dk-postnord-size.html">
@@ -56,12 +249,12 @@
     </a>
     <p data-text="downloadHelp"></p>
     <details id="versions">
-      <summary data-text="pastTitle">Version history</summary>
-      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <summary data-text="pastTitle">Versionshistorik</summary>
+      <div class="current-version"><span data-text="pastCurrent">Nuværende version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
       <p data-text="pastHint"></p>
       <p id="versionNotice" role="status" hidden></p>
       <ul id="pastVersions"></ul>
-      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Vis alle versioner</button>
     </details>
     <h3>iPhone / iPad</h3>
     <p data-text="installApple"></p>
@@ -71,8 +264,8 @@
     <footer>
       <p data-text="author"></p>
       <div class="footer-links">
-        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
-        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=dk-postnord-size&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">Flere apps fra TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=dk-postnord-size&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Rapportér fejl / forslag / ønske</a>
         <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
       </div>
     </footer>
